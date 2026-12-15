@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#071f33" />
+    <meta
+      name="description"
+      content="An interactive Three.js diorama of Kame House — Master Roshi's tiny pink island home from Dragon Ball Z — with a living, reflective ocean."
+    />
+    <title>Kame House — Turtle Island</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=Bebas+Neue&family=Caveat:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-wrap" role="application" aria-label="Interactive 3D scene of Kame House on a tropical island. Drag to orbit and scroll to zoom."></div>
+
+      <div class="scrim scrim-top" aria-hidden="true"></div>
+      <div class="scrim scrim-bottom" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Kame House home" id="brandHome">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="23" fill="#C92F3B" />
+              <circle cx="24" cy="24" r="21.2" stroke="#FFF2DC" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="1.5 3.2" />
+              <ellipse cx="24" cy="25.5" rx="13.5" ry="10.5" fill="#FFF2DC" />
+              <path d="M24 15.2c-2.6 0-4.7 1.2-6.1 3.2 2 1.3 4.1 1.9 6.1 1.9s4.1-.6 6.1-1.9c-1.4-2-3.5-3.2-6.1-3.2Z" fill="#F3B55A" />
+              <path d="M17.9 18.4c-2.5 1-4.2 3-4.4 5.7 2.2.9 4.4.9 6.4.1-1.4-1.7-2.1-3.7-2-5.8ZM30.1 18.4c2.5 1 4.2 3 4.4 5.7-2.2.9-4.4.9-6.4.1 1.4-1.7 2.1-3.7 2-5.8Z" fill="#F3B55A" />
+              <path d="M24 20.3c1.9 0 3.6 1 4.5 2.6-1.3 1.1-2.8 1.7-4.5 1.7s-3.2-.6-4.5-1.7c.9-1.6 2.6-2.6 4.5-2.6Z" fill="#F3B55A" />
+              <path d="M20 24.6c-1.1 1.9-1.4 4.3-.7 6.9 1.5-.2 2.9-.9 4.2-2l-1.4-5.6-2.1.7ZM28 24.6c1.1 1.9 1.4 4.3.7 6.9-1.5-.2-2.9-.9-4.2-2l1.4-5.6 2.1.7Z" fill="#F3B55A" />
+              <path d="M24 25.4c1.2 0 2.3.7 3 1.8-.8.9-1.8 1.4-3 1.4s-2.2-.5-3-1.4c.7-1.1 1.8-1.8 3-1.8ZM15.8 35.2c-2.6-.8-4.4-2-5.4-3.8 3.3-.4 6.1-.2 8.4.7M32.2 35.2c2.6-.8 4.4-2 5.4-3.8-3.3-.4-6.1-.2-8.4.7" stroke="#C92F3B" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-title">KAME HOUSE</span>
+            <span class="brand-sub">Turtle Island <i>·</i> カメハウス</span>
+          </span>
+        </a>
+
+        <div class="top-actions">
+          <div class="segmented" id="modeSwitch" role="group" aria-label="Time of day">
+            <button class="mode-btn is-active" data-mode="day" aria-pressed="true" title="Day (T)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.1" fill="currentColor"/><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M18.6 5.4l-1.5 1.5M6.9 17.1l-1.5 1.5"/></g></svg>
+              <span>Day</span>
+            </button>
+            <button class="mode-btn" data-mode="sunset" aria-pressed="false" title="Golden hour (T)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 16.2a6.8 6.8 0 0 1 13.6 0" fill="currentColor"/><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 16.2h19M12 3.2v2.6M4.6 6.7l1.8 1.8M19.4 6.7l-1.8 1.8M2.8 20.3h18.4"/></g></svg>
+              <span>Golden hour</span>
+            </button>
+            <button class="mode-btn" data-mode="night" aria-pressed="false" title="Moonlight (T)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.8 14.8A8.4 8.4 0 0 1 9.2 4.2a8.5 8.5 0 1 0 10.6 10.6Z" fill="currentColor"/><path d="m17.6 4.1.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6.6-1.6Z" fill="currentColor"/></svg>
+              <span>Moonlight</span>
+            </button>
+          </div>
+          <button class="icon-btn" id="soundToggle" aria-label="Turn ocean sound on" aria-pressed="false" title="Ocean sound (M)">
+            <svg class="ic-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.1L11.6 5.6v12.8L7.1 14.6H4V9.4Z" fill="currentColor"/><path d="m15.2 9.4 5 5.2M20.2 9.4l-5 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <svg class="ic-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.1L11.6 5.6v12.8L7.1 14.6H4V9.4Z" fill="currentColor"/><path d="M15 8.8a4.6 4.6 0 0 1 0 6.4M17.8 6a8.6 8.6 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <aside class="intro-card" aria-label="About Kame House">
+        <div class="intro-eyebrow"><span class="dot"></span> 24°17′ N · 141°02′ E</div>
+        <h2>A pink little paradise<br /><em>in the middle of nowhere.</em></h2>
+        <p>
+          Master Roshi's legendary seaside hideout. Pull up a lounger, listen to the swell, and try not to blow up the palm trees.
+        </p>
+        <div class="stats">
+          <div class="stat"><span class="stat-label">Swell</span><span class="stat-value">0.6 <small>m</small></span></div>
+          <div class="stat"><span class="stat-label">Water</span><span class="stat-value">27 <small>°C</small></span></div>
+          <div class="stat"><span class="stat-label">Wind</span><span class="stat-value">8 <small>kn</small></span></div>
+          <div class="stat stat-live"><span class="stat-label">Local time</span><span class="stat-value" id="localTime">14:20</span></div>
+        </div>
+      </aside>
+
+      <nav class="view-dock" id="viewDock" aria-label="Camera views">
+        <button class="view-btn is-active" data-view="0" aria-pressed="true" title="Island view (1)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.5c2.4-1.8 4.9-1.8 7.3 0 2.4-1.8 5-1.8 7.4 0 1.1.8 2.1.8 3.3 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M7.5 14.6c1.5-2.4 3.2-3.6 5.2-3.6 1.3 0 2.4.4 3.5 1.3l-1.4 2.3H7.5Z" fill="currentColor"/><path d="M13 8.2c-1.4-1.1-2.8-1.2-4.3-.3M13 8.2c.3-1.7 1.2-2.8 2.7-3.4M13 8.2c1.2.4 2.2.2 3-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span>Island</span>
+        </button>
+        <button class="view-btn" data-view="1" aria-pressed="false" title="Beachfront view (2)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 14.5c2 1.7 4 1.7 6 0s4-1.7 6 0 4 1.7 6 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M2.8 18.3c2 1.7 4 1.7 6 0s4-1.7 6 0 4 1.7 6 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".6"/><circle cx="17.4" cy="6.2" r="2.6" fill="currentColor"/><path d="M4 9.7c2.5-1.8 5.4-2.2 8.6-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span>Beachfront</span>
+        </button>
+        <button class="view-btn" data-view="2" aria-pressed="false" title="Front porch view (3)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11.2 9-6.7 9 6.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.4 10.3v9.2h13.2v-9.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 19.5v-5.3h4v5.3" fill="currentColor"/><path d="M7 12.3h1.4M15.6 12.3H17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Porch</span>
+        </button>
+        <button class="view-btn" data-view="3" aria-pressed="false" title="Dock view (4)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="1.9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 6.5v14M8.6 9.8h6.8M5.2 12.2c0 3.7 2.7 5.8 6.8 5.8s6.8-2.1 6.8-5.8M3.2 20.4c1.4-1 2.8-1 4.2 0s2.8 1 4.2 0 2.8-1 4.2 0 2.8 1 4.2 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span>Dock</span>
+        </button>
+        <button class="view-btn" data-view="4" aria-pressed="false" title="Bird's-eye view (5)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.2 3"/><path d="M12 7.4 15 12l-3 4.6L9 12l3-4.6Z" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="#0a2b3f"/></svg>
+          <span>Bird's-eye</span>
+        </button>
+      </nav>
+
+      <div class="side-actions">
+        <button class="kame-btn" id="kameBtn" title="Unleash a Kamehameha (K)">
+          <span class="kame-orb" aria-hidden="true"><i></i></span>
+          <span class="kame-label">Kamehameha</span>
+          <kbd>K</kbd>
+        </button>
+        <div class="orbit-hint"><span class="mouse-ic" aria-hidden="true"></span>Drag to orbit <i>·</i> Scroll to zoom</div>
+      </div>
+
+      <div id="toast" role="status" aria-live="polite"></div>
+
+      <div id="loader" role="status" aria-live="polite">
+        <div class="loader-inner">
+          <div class="loader-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="23" fill="#C92F3B" />
+              <ellipse cx="24" cy="25.5" rx="13.5" ry="10.5" fill="#FFF2DC" />
+              <path d="M24 15.2c-2.6 0-4.7 1.2-6.1 3.2 2 1.3 4.1 1.9 6.1 1.9s4.1-.6 6.1-1.9c-1.4-2-3.5-3.2-6.1-3.2Z" fill="#F3B55A" />
+              <path d="M17.9 18.4c-2.5 1-4.2 3-4.4 5.7 2.2.9 4.4.9 6.4.1-1.4-1.7-2.1-3.7-2-5.8ZM30.1 18.4c2.5 1 4.2 3 4.4 5.7-2.2.9-4.4.9-6.4.1 1.4-1.7 2.1-3.7 2-5.8Z" fill="#F3B55A" />
+              <path d="M24 20.3c1.9 0 3.6 1 4.5 2.6-1.3 1.1-2.8 1.7-4.5 1.7s-3.2-.6-4.5-1.7c.9-1.6 2.6-2.6 4.5-2.6Z" fill="#F3B55A" />
+              <path d="M20 24.6c-1.1 1.9-1.4 4.3-.7 6.9 1.5-.2 2.9-.9 4.2-2l-1.4-5.6-2.1.7ZM28 24.6c1.1 1.9 1.4 4.3.7 6.9-1.5-.2-2.9-.9-4.2-2l1.4-5.6 2.1.7Z" fill="#F3B55A" />
+              <path d="M24 25.4c1.2 0 2.3.7 3 1.8-.8.9-1.8 1.4-3 1.4s-2.2-.5-3-1.4c.7-1.1 1.8-1.8 3-1.8Z" fill="#F3B55A" />
+            </svg>
+          </div>
+          <div class="loader-title">KAME HOUSE</div>
+          <div class="loader-script">Turtle Island</div>
+          <div class="loader-bar"><span id="loaderBar"></span></div>
+          <div class="loader-status" id="loaderStatus">Raising Turtle Island…</div>
+        </div>
+        <div class="loader-waves" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+
+      <div id="fatal" hidden>
+        <h2>WebGL couldn't start</h2>
+        <p>Kame House needs a browser with WebGL 2 enabled. Try a recent version of Chrome, Edge, Firefox or Safari.</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
