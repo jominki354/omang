@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { TAU, clamp, mulberry32, terrainHeight, HOUSE, ISLAND, lerp } from "./utils.js";
+import { batchStatic, setLayerDeep } from "./batch.js";
 
 function cloneTex(tex, rx = 1, ry = 1) {
   const t = tex.clone();
@@ -141,13 +142,14 @@ function buildDock(tex) {
           group.add(ring);
         }
       }
-      // foam ring where the pile meets the sea
+      // foam ring where the pile meets the sea (main view only)
       if (k > 0) {
         const foam = new THREE.Mesh(foamGeo, foamMat);
         foam.position.set(sx, -DOCK.deckY + 0.035, pz);
         const sc = 1.15 + rng() * 0.35;
         foam.scale.set(sc, 1, sc);
         foam.renderOrder = 2;
+        foam.layers.set(1);
         group.add(foam);
       }
       // diagonal braces on a few piles
@@ -338,6 +340,9 @@ function makeRowboat(tex) {
     boat.add(coil);
   }
 
+  // bake the rigid boat parts together; the whole group still bobs as one
+  batchStatic(boat);
+  boat.userData.noBatch = true;
   return boat;
 }
 
@@ -393,6 +398,7 @@ function buildBoatAndMooring(tex, dock) {
   foam.scale.set(2.55, 1, 5.3);
   foam.rotation.y = yaw;
   foam.renderOrder = 2;
+  foam.layers.set(1);
 
   return { boat, baseY, rope, rope2, foam, foamMat, cx, cz };
 }
@@ -561,6 +567,7 @@ function buildClothesline(tex) {
     cloth.position.set(g.x, sag, 0.0);
     cloth.castShadow = true;
     cloth.receiveShadow = false;
+    cloth.userData.noBatch = true;
     clothGroup.add(cloth);
     // clothespins
     for (const sx of [-g.w * 0.34, g.w * 0.34]) {
@@ -1040,6 +1047,8 @@ function buildTurtle(tex) {
     foamMat.opacity = 0.24 + 0.06 * Math.sin(t * 1.2 + 0.7);
   }
 
+  setLayerDeep(g, 1, { castShadow: false });
+  g.userData.noBatch = true;
   return { group: g, update };
 }
 
@@ -1130,6 +1139,8 @@ function buildGulls() {
     }
   }
 
+  setLayerDeep(group, 1, { castShadow: false });
+  group.userData.noBatch = true;
   return { group, update };
 }
 

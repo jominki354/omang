@@ -86,8 +86,8 @@ export function buildTerrain(detailTexture) {
 
   const sizeX = 44;
   const sizeZ = 38;
-  const segX = 216;
-  const segZ = 188;
+  const segX = 154;
+  const segZ = 134;
   const geo = new THREE.PlaneGeometry(sizeX, sizeZ, segX, segZ);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, -0.5);
@@ -225,8 +225,9 @@ function addRocks(group) {
     tint.setHSL(0.09 + rng() * 0.03, 0.12 + rng() * 0.1, 0.5 + rng() * 0.2);
     pebbles.setColorAt(i, tint);
   }
-  pebbles.castShadow = true;
+  pebbles.castShadow = false;
   pebbles.receiveShadow = true;
+  pebbles.layers.set(1);
   pebbles.instanceMatrix.needsUpdate = true;
   pebbles.instanceColor.needsUpdate = true;
   pebbles.computeBoundingSphere();
@@ -321,8 +322,9 @@ function addGrassAndFlowers(group) {
     placed++;
   }
   tufts.count = placed;
-  tufts.castShadow = true;
+  tufts.castShadow = false;
   tufts.receiveShadow = true;
+  tufts.layers.set(1);
   tufts.instanceMatrix.needsUpdate = true;
   tufts.instanceColor.needsUpdate = true;
   tufts.computeBoundingSphere();
@@ -360,6 +362,7 @@ function addGrassAndFlowers(group) {
   flowers.instanceColor.needsUpdate = true;
   flowers.computeBoundingSphere();
   flowers.castShadow = false;
+  flowers.layers.set(1);
   group.add(flowers);
 }
 
@@ -470,6 +473,7 @@ function addSteppingStones(group) {
   }
   mesh.castShadow = false;
   mesh.receiveShadow = true;
+  mesh.layers.set(1);
   mesh.instanceMatrix.needsUpdate = true;
   mesh.instanceColor.needsUpdate = true;
   mesh.computeBoundingSphere();

@@ -201,10 +201,8 @@ a:focus-visible {
   gap: 3px;
   padding: 4px;
   border-radius: 999px;
-  background: var(--glass);
+  background: rgba(6, 25, 39, 0.58);
   border: 1px solid var(--hairline);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
   box-shadow: 0 14px 34px rgba(0, 13, 24, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -250,10 +248,8 @@ a:focus-visible {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--glass);
+  background: rgba(7, 26, 41, 0.58);
   border: 1px solid var(--hairline);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
   color: rgba(255, 247, 235, 0.9);
   box-shadow: 0 14px 34px rgba(0, 13, 24, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: background 0.25s ease, transform 0.2s ease, color 0.25s ease;
@@ -300,10 +296,8 @@ a:focus-visible {
   width: 356px;
   padding: 23px 25px 20px;
   border-radius: 24px;
-  background: linear-gradient(155deg, rgba(8, 31, 47, 0.62) 0%, rgba(7, 26, 41, 0.4) 100%);
+  background: linear-gradient(155deg, rgba(8, 31, 47, 0.8) 0%, rgba(7, 26, 41, 0.62) 100%);
   border: 1px solid var(--hairline);
-  backdrop-filter: blur(20px) saturate(130%);
-  -webkit-backdrop-filter: blur(20px) saturate(130%);
   box-shadow: 0 26px 60px rgba(0, 11, 21, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.11);
   pointer-events: auto;
 }
@@ -420,10 +414,8 @@ a:focus-visible {
   gap: 3px;
   padding: 6px;
   border-radius: 26px;
-  background: var(--glass-strong);
+  background: rgba(6, 24, 38, 0.74);
   border: 1px solid var(--hairline);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
   box-shadow: 0 22px 50px rgba(0, 10, 20, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   pointer-events: auto;
 }
@@ -510,15 +502,13 @@ a:focus-visible {
   height: 50px;
   padding: 0 12px 0 9px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(11, 78, 132, 0.78), rgba(17, 148, 200, 0.55));
+  background: linear-gradient(135deg, rgba(11, 78, 132, 0.94), rgba(17, 148, 200, 0.74));
   border: 1px solid rgba(132, 231, 255, 0.62);
   color: #f2fcff;
   font-family: var(--display);
   font-size: 21px;
   letter-spacing: 0.075em;
   line-height: 1;
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
   box-shadow: 0 16px 38px rgba(0, 33, 66, 0.38), 0 0 26px rgba(66, 200, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.25s ease;
   overflow: hidden;
@@ -645,10 +635,8 @@ a:focus-visible {
   transform: translate(-50%, 10px);
   padding: 9px 18px 8px;
   border-radius: 999px;
-  background: rgba(5, 22, 35, 0.7);
+  background: rgba(5, 22, 35, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   font-family: var(--display);
   font-size: 19px;
   letter-spacing: 0.11em;
@@ -690,6 +678,11 @@ a:focus-visible {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+}
+
+#loader.is-hidden .loader-mark,
+#loader.is-hidden .loader-waves span {
+  animation-play-state: paused;
 }
 
 .loader-inner {

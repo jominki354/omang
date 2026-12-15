@@ -69,15 +69,12 @@ const fragmentShader = /* glsl */ `
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
 
-  float fbm(vec2 p) {
-    float s = 0.0;
-    float a = 0.5;
+  // Two octaves are plenty for the soft, organic fields this shader needs.
+  float fbm2(vec2 p) {
+    float s = 0.62 * vnoise(p);
     mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
-    for (int i = 0; i < 4; i++) {
-      s += a * vnoise(p);
-      p = rot * p * 2.03 + vec2(13.7, 7.1);
-      a *= 0.5;
-    }
+    p = rot * p * 2.03 + vec2(13.7, 7.1);
+    s += 0.38 * vnoise(p);
     return s;
   }
 
@@ -99,9 +96,11 @@ const fragmentShader = /* glsl */ `
     vec3 V = toEye / dist;
 
     // ── layered ripple normals (domain-warped to hide tiling) ────────
-    float w1 = fbm(p * 0.028 + vec2(1.7, 4.6));
-    float w2 = fbm(p * 0.031 + vec2(8.1, 2.3));
-    vec2 warp = vec2(w1, w2) - 0.5;
+    // Cheap analytic warp: breaks up texture repeats without noisy fbm lookups.
+    vec2 warp = vec2(
+      sin(p.y * 0.041 + p.x * 0.019 + uTime * 0.031) + 0.55 * sin(p.x * 0.093 - p.y * 0.057 - uTime * 0.022),
+      cos(p.x * 0.036 - p.y * 0.047 + uTime * 0.027) + 0.55 * cos(p.y * 0.081 + p.x * 0.028 + uTime * 0.019)
+    ) * 0.16;
     mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
     vec2 pr = rot * p;
 
@@ -127,7 +126,7 @@ const fragmentShader = /* glsl */ `
     float s = q - 0.985; // 0 at the waterline, grows out to sea
 
     float shallow = 1.0 - smoothstep(0.0, uShallowWidth, max(s, 0.0));
-    float lagoonNoise = fbm(p * 0.42 + vec2(4.1, 1.3));
+    float lagoonNoise = vnoise(p * 0.36 + vec2(4.1, 1.3));
     float shallowVar = clamp(shallow * (0.86 + 0.24 * lagoonNoise), 0.0, 1.0);
 
     // ── planar reflection ────────────────────────────────────────────
@@ -146,7 +145,7 @@ const fragmentShader = /* glsl */ `
     fres *= mix(0.92, 0.38, shallowVar);
     fres = clamp(fres, 0.0, 0.93);
 
-    float depthNoise = fbm(p * 0.045 + vec2(3.1, uTime * 0.012));
+    float depthNoise = 0.5 + 0.28 * sin(p.x * 0.055 + p.y * 0.031 + uTime * 0.012) + 0.22 * sin(p.x * 0.11 - p.y * 0.074 + 2.1);
     vec3 deepBody = mix(uDeepColor, uScatterColor, 0.12 + 0.36 * depthNoise);
     deepBody *= 0.62 + 0.58 * ndl;
     deepBody += uScatterColor * 0.22 * ndl;
@@ -156,8 +155,8 @@ const fragmentShader = /* glsl */ `
     deepBody += uScatterColor * 0.13 * pow(towardLight, 2.0);
 
     vec3 lagoon = mix(uScatterColor * 0.9, uShallowColor, smoothstep(0.0, 0.66, shallow));
-    lagoon *= 0.86 + 0.28 * fbm(p * 0.9 + vec2(7.7, 2.2));
-    lagoon += uShallowColor * 0.09 * smoothstep(0.3, 0.78, fbm(p * 0.33 + vec2(1.0, 9.0)));
+    lagoon *= 0.86 + 0.28 * vnoise(p * 0.85 + vec2(7.7, 2.2));
+    lagoon += uShallowColor * 0.09 * smoothstep(0.3, 0.78, vnoise(p * 0.33 + vec2(1.0, 9.0)));
 
     vec3 body = mix(deepBody, lagoon, smoothstep(0.03, 0.96, shallowVar));
     vec3 col = mix(body, refl, fres);
@@ -182,8 +181,8 @@ const fragmentShader = /* glsl */ `
     }
 
     // ── shoreline foam ───────────────────────────────────────────────
-    float nA = fbm(p * 0.58 + vec2(uTime * 0.06, -uTime * 0.045));
-    float nB = fbm(p * 2.15 - vec2(uTime * 0.12, uTime * 0.09));
+    float nA = fbm2(p * 0.58 + vec2(uTime * 0.06, -uTime * 0.045));
+    float nB = fbm2(p * 2.15 - vec2(uTime * 0.12, uTime * 0.09));
     float lace = smoothstep(0.30, 0.70, nB * 0.62 + nA * 0.58);
 
     // bright rim of foam hugging the beach
@@ -206,7 +205,7 @@ const fragmentShader = /* glsl */ `
     float foam = clamp(rim + wave * 0.85 + wave2 * 0.45, 0.0, 1.0) * uFoamStrength;
 
     // fine bubbly speckle inside the foam
-    foam *= 0.86 + 0.28 * smoothstep(0.2, 0.85, fbm(p * 5.5 + vec2(uTime * 0.1, 0.0)));
+    foam *= 0.86 + 0.28 * smoothstep(0.2, 0.85, vnoise(p * 5.5 + vec2(uTime * 0.1, 0.0)));
 
     vec3 foamCol = mix(vec3(1.0), uFoamColor, 0.2) * (0.78 + 0.32 * ndl);
     foamCol += uSunColor * 0.05;
@@ -300,11 +299,27 @@ export class PlanarOcean extends THREE.Mesh {
 
     this.material = material;
     this.renderTarget = renderTarget;
+    this._reflSize = textureWidth;
     this._textureMatrix = textureMatrix;
+
+    // When the camera is steady, the mirrored scene is refreshed every few
+    // frames (the ripples still animate every frame through uTime). While the
+    // camera moves, the reflection updates every frame.
+    this.animated = true;
+    this.idleEvery = 3;
+    this._idleCounter = 0;
+    this._forceFrames = 2;
 
     // Lifted from three.js Water.js (r187) — keeps a mirrored camera and
     // clips everything beneath the water plane while rendering the reflection.
     this.onBeforeRender = function (renderer, scene, camera) {
+      if (scope._forceFrames > 0) {
+        scope._forceFrames--;
+      } else if (!scope.animated) {
+        scope._idleCounter++;
+        if (scope._idleCounter % scope.idleEvery !== 0) return;
+      }
+
       mirrorWorldPosition.setFromMatrixPosition(scope.matrixWorld);
       cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);
 
@@ -388,5 +403,17 @@ export class PlanarOcean extends THREE.Mesh {
       const viewport = camera.viewport;
       if (viewport !== undefined) renderer.state.viewport(viewport);
     };
+  }
+
+  // Resize the mirrored reflection target (768 on normal quality, 512 when scaling down).
+  setReflectionSize(size) {
+    if (this._reflSize === size) return;
+    this._reflSize = size;
+    this.renderTarget.setSize(size, size);
+  }
+
+  // Force a fresh mirror render on the next couple of frames (e.g. after a sky change).
+  pulse() {
+    this._forceFrames = 2;
   }
 }

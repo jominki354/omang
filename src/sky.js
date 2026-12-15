@@ -44,15 +44,21 @@ const skyFragment = /* glsl */ `
     );
   }
 
-  float fbm(vec2 p) {
-    float s = 0.0;
-    float a = 0.5;
+  float fbm3(vec2 p) {
+    float s = 0.52 * vnoise(p);
     mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
-    for (int i = 0; i < 4; i++) {
-      s += a * vnoise(p);
-      p = rot * p * 2.02 + vec2(7.3, 1.9);
-      a *= 0.5;
-    }
+    p = rot * p * 2.02 + vec2(7.3, 1.9);
+    s += 0.28 * vnoise(p);
+    p = rot * p * 2.02 + vec2(3.1, 5.7);
+    s += 0.20 * vnoise(p);
+    return s;
+  }
+
+  float fbm2(vec2 p) {
+    float s = 0.64 * vnoise(p);
+    mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+    p = rot * p * 2.02 + vec2(7.3, 1.9);
+    s += 0.36 * vnoise(p);
     return s;
   }
 
@@ -78,12 +84,12 @@ const skyFragment = /* glsl */ `
     col += uSunColor * uGlow * (pow(sd, 5.0) * 0.12 + pow(sd, 34.0) * 0.28 + pow(sd, 180.0) * 0.65);
     col += uSunColor * uGlow * pow(sd, 2.0) * pow(1.0 - clamp(h, 0.0, 1.0), 5.0) * 0.22 * (0.4 + lowSun);
 
-    // high cirrus wisps
-    if (h > 0.015) {
+    // high cirrus wisps (kept cheap: 3 + 2 octaves, only above the horizon)
+    if (h > 0.02 && uCloudiness > 0.001) {
       vec2 cuv = dir.xz / (h + 0.22);
-      float c1 = fbm(cuv * 0.82 + vec2(uTime * 0.0045, 1.3));
-      float c2 = fbm(cuv * 2.1 - vec2(uTime * 0.003, 4.1));
-      float wisps = smoothstep(0.5, 0.84, c1 * 0.72 + c2 * 0.36);
+      float c1 = fbm3(cuv * 0.82 + vec2(uTime * 0.0045, 1.3));
+      float c2 = fbm2(cuv * 2.1 - vec2(uTime * 0.003, 4.1));
+      float wisps = smoothstep(0.51, 0.85, c1 * 0.72 + c2 * 0.36);
       wisps *= smoothstep(0.02, 0.2, h) * (1.0 - smoothstep(0.5, 0.9, h)) * uCloudiness;
       vec3 wispCol = uCloudColor * (0.78 + 0.45 * pow(sd, 2.5)) + uSunColor * 0.12 * pow(sd, 8.0);
       col = mix(col, wispCol, clamp(wisps * 0.62, 0.0, 1.0));
@@ -421,6 +427,7 @@ export class SkySystem {
     stars.frustumCulled = false;
     stars.renderOrder = -900;
     stars.name = "Stars";
+    stars.layers.set(1); // main camera only — no need to mirror distant stars
     scene.add(stars);
     this.stars = stars;
 
@@ -471,6 +478,8 @@ export class SkySystem {
       const sprite = new THREE.Sprite(mat);
       sprite.scale.set(c.w, c.w * c.h, 1);
       sprite.userData = c;
+      // Clouds stay in the main view; the sky dome still reflects in the sea.
+      sprite.layers.set(1);
       cloudGroup.add(sprite);
       this.clouds.push({ sprite, mat, spec: c });
     }
@@ -582,6 +591,7 @@ export class SkySystem {
       blendState(this.state, target, target, 0);
       this.state.envMode = target.envMode;
       this.scene.environment = this._getEnv(target.envMode);
+      this.renderer.shadowMap.needsUpdate = true;
       this._applyState(this.time);
       return true;
     }
@@ -684,6 +694,8 @@ export class SkySystem {
       tr.t = Math.min(1, tr.t + dt / tr.duration);
       const e = easeInOutCubic(tr.t);
       blendState(this.state, tr.from, tr.to, e);
+      // The sun/moon has moved, so refresh the (otherwise cached) shadow map.
+      this.renderer.shadowMap.needsUpdate = true;
       if (tr.t >= 1) {
         this.state.envMode = tr.to.envMode;
         this._transition = null;

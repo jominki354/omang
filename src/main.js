@@ -14,6 +14,8 @@ import { buildProps } from "./props.js";
 import { SkySystem, MODE_INFO } from "./sky.js";
 import { createKamehameha } from "./kamehameha.js";
 import { AudioEngine } from "./audio.js";
+import { batchStatic } from "./batch.js";
+import { AdaptiveResolution } from "./perf.js";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -140,14 +142,30 @@ async function boot() {
     return;
   }
 
-  const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 1.5);
-  renderer.setPixelRatio(pixelRatio());
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  const coarsePointer = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  const deviceMemory = navigator.deviceMemory || 8;
+  const cpuCores = navigator.hardwareConcurrency || 8;
+  let gpuLabel = "";
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    gpuLabel = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  } catch (err) {
+    gpuLabel = "";
+  }
+  const softwareGL = /swiftshader|llvmpipe|software|basic render/i.test(gpuLabel);
+  const constrained = coarsePointer || deviceMemory <= 4 || cpuCores <= 4 || softwareGL;
+
+  renderer.setPixelRatio(1);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Shadows only need refreshing when the sun/moon moves (time-of-day transition).
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   ui.canvasWrap.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -155,6 +173,7 @@ async function boot() {
 
   const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.3, 9600);
   camera.position.set(14, 8, 23);
+  camera.layers.enable(1); // layer 1 = foreground details shown in the main view only
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -243,10 +262,10 @@ async function boot() {
   // ── composer ───────────────────────────────────────────────────────
   const composerRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: constrained ? 2 : 4,
   });
   const composer = new EffectComposer(renderer, composerRT);
-  composer.setPixelRatio(pixelRatio());
+  composer.setPixelRatio(1);
   composer.setSize(window.innerWidth, window.innerHeight);
   const renderPass = new RenderPass(scene, camera);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.26, 0.48, 0.92);
@@ -257,8 +276,8 @@ async function boot() {
 
   // ── ocean ──────────────────────────────────────────────────────────
   const ocean = new PlanarOcean(new THREE.PlaneGeometry(18000, 18000), {
-    textureWidth: 1024,
-    textureHeight: 1024,
+    textureWidth: 768,
+    textureHeight: 768,
     waterNormals,
     islandCenter: new THREE.Vector2(0, 0),
     islandRadii: new THREE.Vector2(ISLAND.rx, ISLAND.rz),
@@ -296,6 +315,72 @@ async function boot() {
 
   const sky = new SkySystem(scene, renderer, tex, { ocean, bloomPass });
 
+  // ── adaptive render resolution ─────────────────────────────────────
+  const perf = {
+    constrained,
+    softwareGL,
+    gpu: gpuLabel,
+    coarsePointer,
+    cpuCores,
+    deviceMemory,
+    appliedDpr: 1,
+    reflectionSize: 768,
+    lowSamples: constrained,
+    msaaSamples: constrained ? 2 : 4,
+    drops: 0,
+    raises: 0,
+    log: [],
+  };
+
+  function applyRenderResolution(dpr, meta = {}) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const pr = Math.max(0.5, Math.min(1.6, dpr));
+    renderer.setPixelRatio(pr);
+    renderer.setSize(w, h, false);
+
+    // Drop MSAA from 4x to 2x only once resolution scaling is already needed;
+    // restore it when the device has clearly caught up again (hysteresis).
+    if (!constrained) {
+      const capMax = Math.min(window.devicePixelRatio || 1, 1.5);
+      const restoreAt = Math.min(1.08, capMax - 0.015);
+      if (pr < 0.84) perf.lowSamples = true;
+      else if (pr > restoreAt) perf.lowSamples = false;
+    }
+    const wantSamples = perf.lowSamples ? 2 : 4;
+    if (composerRT.samples !== wantSamples) {
+      composerRT.samples = wantSamples;
+      composer.renderTarget1.samples = wantSamples;
+      composer.renderTarget2.samples = wantSamples;
+      composer.renderTarget1.dispose();
+      composer.renderTarget2.dispose();
+      perf.msaaSamples = wantSamples;
+    }
+
+    composer.setPixelRatio(pr);
+    composer.setSize(w, h);
+    if (sky && sky.starUniforms) sky.starUniforms.uPixelRatio.value = pr;
+    const refl = pr < 0.82 ? 512 : 768;
+    if (ocean._reflSize !== refl) ocean.setReflectionSize(refl);
+    ocean.idleEvery = pr < 0.82 ? 4 : 3;
+    perf.appliedDpr = +pr.toFixed(3);
+    perf.reflectionSize = refl;
+    if (meta.reason) {
+      if (meta.reason === "down") perf.drops++;
+      if (meta.reason === "up") perf.raises++;
+      perf.log.push({ t: +state.time.toFixed(1), reason: meta.reason, dpr: perf.appliedDpr });
+      if (perf.log.length > 20) perf.log.shift();
+    }
+  }
+
+  const adaptive = new AdaptiveResolution({
+    constrained,
+    software: softwareGL,
+    apply: (dpr, meta) => applyRenderResolution(dpr, meta),
+  });
+  perf.adaptive = adaptive;
+  applyRenderResolution(adaptive.value, { reason: "initial" });
+
   // ── world ──────────────────────────────────────────────────────────
   setLoader(40, "Raising Turtle Island…");
   await nextFrame();
@@ -316,6 +401,17 @@ async function boot() {
   await nextFrame();
   const props = buildProps(tex);
   scene.add(props.group);
+
+  // Bake thousands of static pieces into a few draw calls per material.
+  setLoader(85, "Polishing the island…");
+  await nextFrame();
+  const bakeStats = {
+    terrain: batchStatic(terrain.group),
+    house: batchStatic(house.group),
+    palms: batchStatic(palms),
+    props: batchStatic(props.group),
+  };
+  scene.updateMatrixWorld(true);
 
   // warm glow targets & night lights
   const glowMats = [...house.glowMats, ...props.glowMats];
@@ -364,6 +460,7 @@ async function boot() {
       "radial-gradient(circle at 63% 47%, rgba(205,247,255,0.95) 0%, rgba(88,194,255,0.42) 26%, rgba(24,96,214,0.12) 48%, rgba(10,40,120,0) 68%)",
     mixBlendMode: "screen",
     opacity: "0",
+    display: "none",
     willChange: "opacity",
   });
   ui.app.appendChild(flashEl);
@@ -374,6 +471,7 @@ async function boot() {
     if (state.mode === mode && !immediate) return;
     state.mode = mode;
     sky.setMode(mode, { immediate: immediate || reducedMotion, duration: 2.0 });
+    ocean.pulse();
     $$(".mode-btn").forEach((btn) => {
       const on = btn.dataset.mode === mode;
       btn.classList.toggle("is-active", on);
@@ -451,11 +549,8 @@ async function boot() {
     const h = window.innerHeight;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(pixelRatio());
-    renderer.setSize(w, h);
-    composer.setPixelRatio(pixelRatio());
-    composer.setSize(w, h);
-    if (sky && sky.starUniforms) sky.starUniforms.uPixelRatio.value = pixelRatio();
+    adaptive.refreshBounds();
+    applyRenderResolution(adaptive.value, { reason: "resize" });
     if (!state.userMoved) setView(state.view, { immediate: true, silent: true });
   }
   window.addEventListener("resize", onResize);
@@ -472,13 +567,18 @@ async function boot() {
   controls.update();
 
   // ── animation loop ─────────────────────────────────────────────────
+  const lastCamPos = camera.position.clone();
+  const lastCamQuat = camera.quaternion.clone();
+
   function animate(now) {
     if (!state.ready) return;
     requestAnimationFrame(animate);
-    const dt = Math.min(0.05, Math.max(0.001, (now - state.last) / 1000));
+    const rawMs = now - state.last;
+    const dt = Math.min(0.05, Math.max(0.001, rawMs / 1000));
     state.last = now;
     state.time += dt;
     const time = state.time;
+    adaptive.sample(rawMs, time);
 
     // camera tween + orbit controls
     if (camTween) {
@@ -520,7 +620,18 @@ async function boot() {
     ou.uEye.value.copy(camera.position);
     ou.uBlastPos.value.copy(kst.blastPos);
     ou.uBlastPower.value = kst.power * 1.05;
-    flashEl.style.opacity = (kst.flash * 0.22).toFixed(3);
+
+    // Only run the costly mirror pass every frame while something needs it.
+    const camMoved =
+      lastCamPos.distanceToSquared(camera.position) > 2.5e-7 ||
+      Math.abs(lastCamQuat.dot(camera.quaternion)) < 0.9999995;
+    ocean.animated = camMoved || sky.transitioning || kst.active;
+    lastCamPos.copy(camera.position);
+    lastCamQuat.copy(camera.quaternion);
+
+    const flashOn = kst.flash > 0.004;
+    flashEl.style.display = flashOn ? "block" : "none";
+    if (flashOn) flashEl.style.opacity = (kst.flash * 0.22).toFixed(3);
 
     // brief camera shake while the beam fires
     const shake = kst.shake;
@@ -590,6 +701,9 @@ async function boot() {
     props,
     terrain,
     composer,
+    bakeStats,
+    perf,
+    setQuality: (dpr) => adaptive.set(dpr),
     getPose: () => camera.position.toArray(),
   };
   window.__kameReady = true;

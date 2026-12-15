@@ -758,6 +758,7 @@ export function buildHouse(tex) {
   flag.rotation.y = 0.52;
   flag.castShadow = true;
   flag.receiveShadow = false;
+  flag.userData.noBatch = true;
   root.add(flag);
 
   // ── downspout on the front-left corner ────────────────────────────
